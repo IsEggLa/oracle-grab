@@ -1,0 +1,45 @@
+name: oracle-grab
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: oracle-grab
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: write
+jobs:
+  grab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: Try launch
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python grab_once.py
+          code=$?
+          if [ "$code" = "3" ]; then
+            echo "GRAB COMPLETE - disabling schedule"
+            gh workflow disable grab.yml --repo "$GITHUB_REPOSITORY" || true
+            exit 1
+          fi
+          if [ "$code" = "4" ]; then
+            echo "SUCCESS one instance - schedule continues for second"
+            exit 1
+          fi
+          exit $code
