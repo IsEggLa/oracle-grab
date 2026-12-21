@@ -31,7 +31,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           success=0
+          fails=0
           for i in $(seq 1 66); do
+            echo "::notice title=oracle-grab::attempt $i/66 started"
             set +e
             python grab_once.py
             code=$?
@@ -44,11 +46,26 @@ jobs:
             if [ "$code" = "4" ]; then
               echo "SUCCESS one instance - continuing for second"
               success=1
-            elif [ "$code" != "0" ]; then
-              echo "Non-retryable error code $code"
-              exit 2
+              fails=0
+            elif [ "$code" = "0" ]; then
+              fails=0
+            else
+              fails=$((fails+1))
+              echo "Error code $code (consecutive $fails/5)"
+              if [ "$fails" -ge 5 ]; then
+                echo "Persistent error - stopping so failure email fires"
+                exit 2
+              fi
             fi
             if [ "$i" != "66" ]; then sleep 240; fi
           done
-          gh workflow run grab.yml --repo "$GITHUB_REPOSITORY" || true
-          exit $success
+          for n in 1 2 3; do
+            if gh workflow run grab.yml --repo "$GITHUB_REPOSITORY"; then
+              echo "Relay dispatched"
+              exit $success
+            fi
+            echo "Relay dispatch failed (try $n/3)"
+            sleep 30
+          done
+          echo "Relay dispatch failed - failing so email fires; 6h schedule is backup"
+          exit 1

@@ -61,3 +61,8 @@ except oci.exceptions.ServiceError as e:
         sys.exit(0)
     log('Non-retryable error')
     sys.exit(2)
+except Exception as e:
+    # Transient network/SDK errors must not kill the 5-hour loop;
+    # the workflow counts consecutive failures and only stops if persistent.
+    log(f'Transient error {type(e).__name__}: {str(e)[:120]}')
+    sys.exit(1)
