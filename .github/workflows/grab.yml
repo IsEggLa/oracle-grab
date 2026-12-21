@@ -32,8 +32,8 @@ jobs:
         run: |
           success=0
           fails=0
-          for i in $(seq 1 66); do
-            echo "::notice title=oracle-grab::attempt $i/66 started"
+          for i in $(seq 1 100); do
+            echo "::notice title=oracle-grab::attempt $i/100 started"
             set +e
             python grab_once.py
             code=$?
@@ -57,7 +57,7 @@ jobs:
                 exit 2
               fi
             fi
-            if [ "$i" != "66" ]; then sleep 240; fi
+            if [ "$i" != "100" ]; then sleep 150; fi
           done
           for n in 1 2 3; do
             if gh workflow run grab.yml --repo "$GITHUB_REPOSITORY"; then
